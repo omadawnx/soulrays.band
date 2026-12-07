@@ -51,7 +51,9 @@ import { members, nextShow, phone, photos, shows, tracks, youtubeId } from '../d
                 <p class="now-credit" data-credit>{tracks[0].credit}</p>
               </div>
               <label class="progress">
-                <input data-seek type="range" min="0" max="1000" value="0" dir="ltr" aria-label="מיקום בשיר" />
+                <span class="seek" dir="ltr">
+                  <input data-seek type="range" min="0" max="1000" value="0" dir="ltr" aria-label="מיקום בשיר" />
+                </span>
                 <span class="time" data-time>0:00</span>
               </label>
               <div class="meta">

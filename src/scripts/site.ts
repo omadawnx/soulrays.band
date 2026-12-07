@@ -14,7 +14,9 @@ if (player) {
   const volume = player.querySelector<HTMLInputElement>('[data-volume]');
   let index = 0;
   let seeking = false;
+  let dragging = false;
   let armSeek = false;
+  let ratio = 0;
   let repeat = false;
 
   const fmt = (seconds: number) => {
@@ -39,6 +41,7 @@ if (player) {
     credit.textContent = track.credit;
     buttons.forEach((button, i) => button.classList.toggle('active', i === index));
     if (!same) {
+      ratio = 0;
       seek.value = '0';
       seeking = false;
       armSeek = false;
@@ -48,18 +51,32 @@ if (player) {
     playButton.setAttribute('aria-label', `נגן ${track.title}`);
   };
 
-  const applySlider = () => {
-    const duration = audio.duration;
-    if (!Number.isFinite(duration) || duration <= 0) return false;
-    audio.currentTime = (Number(seek.value) / 1000) * duration;
+  const paint = () => {
+    seek.value = String(Math.round(ratio * 1000));
+    if (Number.isFinite(audio.duration) && audio.duration > 0) {
+      time.textContent = fmt(ratio * audio.duration);
+    }
+  };
+
+  const commit = () => {
+    if (!Number.isFinite(audio.duration) || audio.duration <= 0) {
+      armSeek = ratio > 0;
+      seeking = false;
+      return;
+    }
+    const target = ratio * audio.duration;
     armSeek = false;
-    time.textContent = fmt(audio.currentTime);
-    return true;
+    if (Math.abs(audio.currentTime - target) < 0.05) {
+      seeking = false;
+      return;
+    }
+    seeking = true;
+    audio.currentTime = target;
   };
 
   const play = async () => {
     showTrack(index);
-    if (armSeek || Number(seek.value) > 0) applySlider();
+    if (armSeek || ratio > 0) commit();
     await audio.play();
   };
 
@@ -124,27 +141,74 @@ if (player) {
     }
   });
 
+  const fromPointer = (event: PointerEvent) => {
+    const box = seek.getBoundingClientRect();
+    if (box.width <= 0) return ratio;
+    return Math.min(1, Math.max(0, (event.clientX - box.left) / box.width));
+  };
+
   audio.addEventListener('loadedmetadata', () => {
-    if (armSeek || Number(seek.value) > 0) applySlider();
+    if (armSeek) commit();
+  });
+
+  audio.addEventListener('seeked', () => {
+    seeking = false;
+    dragging = false;
+    time.textContent = fmt(audio.currentTime);
   });
 
   audio.addEventListener('timeupdate', () => {
     if (seeking || armSeek) return;
     time.textContent = fmt(audio.currentTime);
     if (audio.duration) {
-      seek.value = String(Math.round((audio.currentTime / audio.duration) * 1000));
+      ratio = audio.currentTime / audio.duration;
+      seek.value = String(Math.round(ratio * 1000));
     }
   });
 
-  seek.addEventListener('input', () => {
+  seek.addEventListener('pointerdown', (event) => {
+    dragging = true;
     seeking = true;
-    armSeek = true;
-    applySlider();
+    seek.setPointerCapture(event.pointerId);
+    ratio = fromPointer(event);
+    paint();
+  });
+
+  seek.addEventListener('pointermove', (event) => {
+    if (!dragging) return;
+    ratio = fromPointer(event);
+    paint();
+  });
+
+  seek.addEventListener('pointerup', () => {
+    if (!dragging) return;
+    paint();
+    commit();
+    window.setTimeout(() => {
+      dragging = false;
+    }, 0);
+  });
+
+  seek.addEventListener('pointercancel', () => {
+    dragging = false;
+    seeking = false;
+  });
+
+  seek.addEventListener('input', () => {
+    if (dragging) {
+      seek.value = String(Math.round(ratio * 1000));
+      return;
+    }
+    ratio = Number(seek.value) / 1000;
+    commit();
   });
 
   seek.addEventListener('change', () => {
-    applySlider();
-    seeking = false;
+    if (dragging) {
+      seek.value = String(Math.round(ratio * 1000));
+      return;
+    }
+    commit();
   });
 }
 
