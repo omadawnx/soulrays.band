@@ -37,6 +37,7 @@ export const nextShow =
     : null;
 
 export const photos = [
+  { src: '/images/amirim_2026.jpg', alt: 'בית העם באמירים בדצמבר 2026' },
   { src: '/images/retreat.jpg', alt: 'קפה ריטריט' },
   { src: '/images/deeds.jpg', alt: 'יום המעשים הטובים' },
   { src: '/images/granik.jpg', alt: 'מתוך הופעה בגרניק בר' },
